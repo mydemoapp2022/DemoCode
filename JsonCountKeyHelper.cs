@@ -8,15 +8,6 @@ namespace XmlToJsonApi.Helpers
         private const string CountMetaKey = "CountMeta";
         private static readonly JsonSerializerOptions _writeOptions = new() { WriteIndented = true };
 
-        /// <summary>
-        /// Converts any object to a JSON string where array keys include counts
-        /// from CountMeta. Supports any number of XML attributes automatically.
-        /// </summary>
-        /// <param name="data">The source object.</param>
-        /// <param name="labelOverrides">
-        /// Optional: override auto-generated labels.
-        /// e.g. { "PERS_INVLV_COUNT": "Person Involvement" }
-        /// </param>
         public static string WithCountKeysAsString(
             object data,
             Dictionary<string, string>? labelOverrides = null)
@@ -77,10 +68,8 @@ namespace XmlToJsonApi.Helpers
             if (!countMeta.TryGetValue(propertyKey, out var counts) || counts.Count == 0)
                 return $"{propertyKey} ({array.Count})";
 
-            // Primary count: use XML COUNT attribute, fallback to array.Count
             int primaryCount = counts.TryGetValue("COUNT", out int c) ? c : array.Count;
 
-            // All other attributes → appended with readable labels
             var additionalParts = counts
                 .Where(kv => !kv.Key.Equals("COUNT", StringComparison.OrdinalIgnoreCase) && kv.Value > 0)
                 .Select(kv => $"{GetLabel(kv.Key, labelOverrides)}: {kv.Value}")
@@ -91,20 +80,15 @@ namespace XmlToJsonApi.Helpers
                 : $"{propertyKey} ({primaryCount})";
         }
 
-        /// <summary>
-        /// Converts XML attribute names to readable labels.
-        /// PERS_INVLV_COUNT → Pers Invlv Count
-        /// Supports custom overrides via labelOverrides dictionary.
-        /// </summary>
         private static string GetLabel(string xmlAttrName, Dictionary<string, string>? labelOverrides)
         {
             if (labelOverrides?.TryGetValue(xmlAttrName, out var custom) == true)
                 return custom;
 
-            // Auto-format: PERS_INVLV_COUNT → Pers Invlv Count
-            return string.Join(' ', xmlAttrName
+            // ✅ Fixed: replaced word[1..] with word.Substring(1) for .NET Framework compatibility
+            return string.Join(" ", xmlAttrName
                 .Split('_')
-                .Select(word => char.ToUpper(word[0]) + word[1..].ToLower()));
+                .Select(word => char.ToUpper(word[0]) + word.Substring(1).ToLower()));
         }
 
         private static Dictionary<string, Dictionary<string, int>> ExtractCountMeta(JsonObject obj)
